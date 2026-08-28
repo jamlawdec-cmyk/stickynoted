@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Sticky Notes</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --text:#202124; --muted:#6b7280;
+  --border:#e5e7eb; --shadow:0 8px 24px rgba(0,0,0,.09);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0}
+.header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.header-inner{max-width:1400px;margin:auto;padding:18px 24px;display:flex;align-items:center;gap:14px}
+.brand{font-weight:800;font-size:22px;white-space:nowrap}
+.brand span{font-size:25px}
+.search{flex:1;position:relative}
+.search input{width:100%;padding:11px 14px 11px 40px;border:1px solid var(--border);border-radius:12px;outline:none;background:#f8f9fa}
+.search input:focus{border-color:#9ca3af;background:#fff}
+.search-icon{position:absolute;left:14px;top:10px}
+.actions{display:flex;gap:8px}
+.btn{padding:10px 14px;border-radius:10px;font-weight:700}
+.btn-primary{background:#202124;color:white}
+.btn-light{background:#f1f3f4;color:#202124}
+.btn-danger{background:#ef4444;color:#fff}
+.main{max-width:1400px;margin:auto;padding:24px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;gap:12px}
+.toolbar-left{display:flex;align-items:center;gap:10px}
+.count{color:var(--muted);font-size:14px}
+select{padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;align-items:start}
+.note{position:relative;min-height:190px;padding:18px;border-radius:4px 4px 14px 14px;box-shadow:var(--shadow);transition:.18s;overflow:hidden}
+.note:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(0,0,0,.13)}
+.note:before{content:"";position:absolute;top:0;left:0;right:0;height:7px;background:rgba(0,0,0,.08)}
+.note.pinned{outline:2px solid rgba(0,0,0,.13)}
+.note-head{display:flex;justify-content:space-between;gap:8px;margin:5px 0 10px}
+.note-title{font-weight:800;font-size:17px;word-break:break-word}
+.note-actions{display:flex;gap:3px;opacity:.55}
+.note:hover .note-actions{opacity:1}
+.icon-btn{background:transparent;width:30px;height:30px;border-radius:8px}
+.icon-btn:hover{background:rgba(0,0,0,.08)}
+.note-body{white-space:pre-wrap;line-height:1.5;font-size:14px;word-break:break-word;min-height:82px}
+.note-footer{display:flex;justify-content:space-between;align-items:center;margin-top:13px;font-size:11px;color:rgba(0,0,0,.52)}
+.empty{text-align:center;padding:80px 20px;color:var(--muted);grid-column:1/-1}
+.empty .emoji{font-size:50px}
+.checks{margin-top:4px}
+.check{display:flex;gap:8px;align-items:flex-start;margin:7px 0}
+.check input{margin-top:4px;accent-color:#333}
+.check.done span{text-decoration:line-through;opacity:.55}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:30;padding:18px}
+.modal-backdrop.show{display:flex}
+.modal{width:min(620px,100%);background:#fff;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
+.modal-head{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal-head h2{margin:0;font-size:19px}
+.modal-body{padding:20px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+.field input,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;outline:none}
+.field textarea{min-height:180px;resize:vertical}
+.field input:focus,.field textarea:focus{border-color:#888}
+.colors{display:flex;gap:9px;flex-wrap:wrap}
+.color{width:30px;height:30px;border-radius:50%;border:2px solid transparent}
+.color.selected{border-color:#111;box-shadow:0 0 0 2px #fff inset}
+.modal-foot{display:flex;justify-content:space-between;gap:10px;padding:16px 20px;background:#fafafa;border-top:1px solid var(--border)}
+.left-foot{display:flex;gap:8px}
+.toast{position:fixed;right:20px;bottom:20px;background:#202124;color:#fff;padding:12px 16px;border-radius:10px;opacity:0;transform:translateY(10px);transition:.2s;z-index:50;font-size:13px}
+.toast.show{opacity:1;transform:none}
+@media(max-width:700px){
+ .header-inner{padding:14px;flex-wrap:wrap}
+ .brand{width:100%}.search{order:3;flex-basis:100%}
+ .main{padding:16px}.notes{grid-template-columns:1fr}
+ .toolbar{align-items:flex-start;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="header-inner">
+    <div class="brand"><span>📝</span> My Sticky Notes</div>
+    <div class="search"><span class="search-icon">🔍</span><input id="search" placeholder="Search your notes..."></div>
+    <div class="actions">
+      <button class="btn btn-light" id="darkBtn" title="Toggle dark mode">🌙</button>
+      <button class="btn btn-primary" id="newBtn">＋ New Note</button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <div class="toolbar">
+    <div class="toolbar-left"><strong>My Notes</strong><span class="count" id="count"></span></div>
+    <select id="sort">
+      <option value="updated">Recently updated</option>
+      <option value="created">Recently created</option>
+      <option value="pinned">Pinned first</option>
+      <option value="title">Title A–Z</option>
+    </select>
+  </div>
+  <section class="notes" id="notes"></section>
+</main>
+
+<div class="modal-backdrop" id="modal">
+ <div class="modal">
+  <div class="modal-head"><h2 id="modalTitle">New Note</h2><button class="icon-btn" id="closeBtn">✕</button></div>
+  <div class="modal-body">
+   <div class="field"><label>Title</label><input id="titleInput" maxlength="100" placeholder="e.g. Important reminder"></div>
+   <div class="field"><label>Note</label><textarea id="bodyInput" placeholder="Write your note here..."></textarea></div>
+   <div class="field"><label>Color</label><div class="colors" id="colors"></div></div>
+  </div>
+  <div class="modal-foot">
+    <div class="left-foot"><button class="btn btn-light" id="pinBtn">📌 Pin</button><button class="btn btn-danger" id="deleteBtn" style="display:none">Delete</button></div>
+    <button class="btn btn-primary" id="saveBtn">Save Note</button>
+  </div>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const colors = [
+ {name:'Yellow',value:'#fff3a6'}, {name:'Blue',value:'#bfe3ff'}, {name:'Green',value:'#c9f7c5'},
+ {name:'Pink',value:'#ffc8dc'}, {name:'Purple',value:'#e0c7ff'}, {name:'Orange',value:'#ffd0a8'}
+];
+let notes = JSON.parse(localStorage.getItem('stickyNotesV1') || '[]');
+let editingId = null, selectedColor = colors[0].value, pinned = false;
+
+const $ = id => document.getElementById(id);
+function saveData(){localStorage.setItem('stickyNotesV1',JSON.stringify(notes));}
+function escapeHtml(s=''){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
+function formatDate(t){return new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
+function showToast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1800);}
+
+function renderColors(){
+ $('colors').innerHTML=colors.map(c=>`<button class="color ${selectedColor===c.value?'selected':''}" title="${c.name}" style="background:${c.value}" data-color="${c.value}"></button>`).join('');
+ document.querySelectorAll('.color').forEach(b=>b.onclick=()=>{selectedColor=b.dataset.color;renderColors();});
+}
+function render(){
+ const q=$('search').value.trim().toLowerCase();
+ let list=notes.filter(n=>(n.title+' '+n.body).toLowerCase().includes(q));
+ const sort=$('sort').value;
+ if(sort==='updated')list.sort((a,b)=>b.updated-a.updated);
+ if(sort==='created')list.sort((a,b)=>b.created-a.created);
+ if(sort==='pinned')list.sort((a,b)=>(b.pinned-a.pinned)||b.updated-a.updated);
+ if(sort==='title')list.sort((a,b)=>a.title.localeCompare(b.title));
+ $('count').textContent=`${list.length} note${list.length===1?'':'s'}`;
+ if(!list.length){$('notes').innerHTML=`<div class="empty"><div class="emoji">🗒️</div><h3>${q?'No notes found':'No notes yet'}</h3><p>${q?'Try another search.':'Click “＋ New Note” to create your first note.'}</p></div>`;return;}
+ $('notes').innerHTML=list.map(n=>`
+  <article class="note ${n.pinned?'pinned':''}" style="background:${n.color}" data-id="${n.id}">
+   <div class="note-head">
+    <div class="note-title">${escapeHtml(n.title||'Untitled')}</div>
+    <div class="note-actions">
+      <button class="icon-btn pin-card" title="${n.pinned?'Unpin':'Pin'}">${n.pinned?'📌':'📍'}</button>
+      <button class="icon-btn edit-card" title="Edit">✏️</button>
+      <button class="icon-btn delete-card" title="Delete">🗑️</button>
+    </div>
+   </div>
+   <div class="note-body">${escapeHtml(n.body)}</div>
+   <div class="note-footer"><span>${formatDate(n.updated)}</span><span>${n.pinned?'📌 Pinned':''}</span></div>
+  </article>`).join('');
+ document.querySelectorAll('.note').forEach(card=>{
+   const id=card.dataset.id;
+   card.ondblclick=()=>openEdit(id);
+   card.querySelector('.edit-card').onclick=()=>openEdit(id);
+   card.querySelector('.delete-card').onclick=()=>removeNote(id);
+   card.querySelector('.pin-card').onclick=()=>togglePin(id);
+ });
+}
+function openNew(){
+ editingId=null;pinned=false;selectedColor=colors[0].value;
+ $('modalTitle').textContent='New Note';$('titleInput').value='';$('bodyInput').value='';
+ $('deleteBtn').style.display='none';$('pinBtn').textContent='📌 Pin';renderColors();$('modal').classList.add('show');$('titleInput').focus();
+}
+function openEdit(id){
+ const n=notes.find(x=>x.id===id);if(!n)return;
+ editingId=id;pinned=n.pinned;selectedColor=n.color;
+ $('modalTitle').textContent='Edit Note';$('titleInput').value=n.title;$('bodyInput').value=n.body;
+ $('deleteBtn').style.display='inline-block';$('pinBtn').textContent=pinned?'📌 Unpin':'📌 Pin';
+ renderColors();$('modal').classList.add('show');$('titleInput').focus();
+}
+function closeModal(){$('modal').classList.remove('show');}
+function saveNote(){
+ const title=$('titleInput').value.trim()||'Untitled';
+ const body=$('bodyInput').value.trim();
+ if(!body){showToast('Write something first.');$('bodyInput').focus();return;}
+ const now=Date.now();
+ if(editingId){
+   const n=notes.find(x=>x.id===editingId);Object.assign(n,{title,body,color:selectedColor,pinned,updated:now});
+   showToast('Note updated');
+ }else{
+   notes.push({id:crypto.randomUUID(),title,body,color:selectedColor,pinned,created:now,updated:now});
+   showToast('Note created');
+ }
+ saveData();closeModal();render();
+}
+function removeNote(id){
+ if(!confirm('Delete this note?'))return;
+ notes=notes.filter(n=>n.id!==id);saveData();render();showToast('Note deleted');
+}
+function togglePin(id){
+ const n=notes.find(x=>x.id===id);n.pinned=!n.pinned;n.updated=Date.now();saveData();render();showToast(n.pinned?'Note pinned':'Note unpinned');
+}
+$('newBtn').onclick=openNew;$('closeBtn').onclick=closeModal;$('saveBtn').onclick=saveNote;
+$('deleteBtn').onclick=()=>{if(editingId){removeNote(editingId);closeModal();}};
+$('pinBtn').onclick=()=>{pinned=!pinned;$('pinBtn').textContent=pinned?'📌 Unpin':'📌 Pin';};
+$('search').oninput=render;$('sort').onchange=render;
+$('modal').onclick=e=>{if(e.target===$('modal'))closeModal();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();openNew();}});
+$('darkBtn').onclick=()=>{
+ document.body.classList.toggle('dark');
+ const dark=document.body.classList.contains('dark');
+ document.documentElement.style.setProperty('--bg',dark?'#17181a':'#f4f5f7');
+ document.documentElement.style.setProperty('--panel',dark?'#232427':'#ffffff');
+ document.documentElement.style.setProperty('--text',dark?'#f4f4f5':'#202124');
+ document.documentElement.style.setProperty('--muted',dark?'#a1a1aa':'#6b7280');
+ document.documentElement.style.setProperty('--border',dark?'#3a3b40':'#e5e7eb');
+ document.querySelector('.header').style.background=dark?'rgba(25,26,29,.94)':'rgba(255,255,255,.94)';
+ localStorage.setItem('stickyDark',dark?'1':'0');
+};
+if(localStorage.getItem('stickyDark')==='1')$('darkBtn').click();
+render();
+</script>
+</body>
+</html>
